@@ -265,6 +265,8 @@ $$
 
 Models that compare rows by distance, such as k-nearest neighbours, and models trained step by step on weighted sums, such as logistic regression and neural networks, need scaled features. Decision trees do not. They ask one question about one feature at a time, such as "is `hours_active` above 50?", so the ranges of different features never compete.
 
+Neural networks still benefit from standardization even when every input already shares the same range, such as image pixels from 0 to 1. During backpropagation, each weight's update is proportional to `input × error`. When every input is positive (0 to 1), all weights feeding a neuron are pushed in the same direction on any given step: all up when the error is positive, or all down when it is negative. Reaching a solution where one weight must rise and another must fall then takes slow zig-zagging steps. Centering inputs around 0 gives a mix of negative and positive values (on MNIST, mean 0.1307 and std 0.3081 map black 0 to -0.42 and white 1 to +2.82), so weights can move in opposite directions in a single step, and keeping the spread near 1 keeps gradient sizes steady across layers.
+
 ## Skewed Data
 
 A feature is skewed when most values are small and a few are very large. Counts in security data usually look like this: most sources make a few connections, and a handful make tens of thousands. In models built on weighted sums or distances, the largest values then set the scale, and the differences between small values, which often separate the classes, become too small to matter.

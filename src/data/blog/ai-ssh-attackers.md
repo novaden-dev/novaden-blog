@@ -20,6 +20,8 @@ The data is the OpenSSH log from [Loghub 2.0](https://zenodo.org/records/8275861
 
 The goal is a table with one row per source IP, a few numeric features describing its behaviour, and a label: benign (a real user), brute force, password spraying, or probe.
 
+![The lab as six stages with their sizes. Raw log: 638,947 lines, read as text in Step 1. Login lines: 197,769 rows, kept by a regex in Step 3. Attempts: 344,813, because summary lines count as the attempts they stand for (Step 4). Source IPs: 1,042 rows, one per IP with 5 features, after grouping in Step 5. Labels from the rules in Step 6: probe 658, brute force 188, spray 154, benign 42. Split after the log transform in Step 7 and the stratified split in Step 8: training 781 IPs with 31 benign, test 261 with 11 benign.](/images/ai-ssh-attackers/pipeline.svg)
+
 The steps run in a Jupyter notebook, in the environment built in [AI Lab Setup](/collections/ai-security/ai-lab-setup). To get the data:
 
 ```bash
@@ -68,7 +70,9 @@ To see which kinds of messages the file holds, count them by their first three w
 ```python
 from collections import Counter
 
+# keep the message: everything after the first ": ", which ends "sshd[24200]"
 messages = [line.split(": ", 1)[1] for line in lines if ": " in line]
+# count the messages by their first three words
 kinds = Counter(" ".join(m.split()[:3]) for m in messages)
 for kind, count in kinds.most_common(15):
     print(count, kind)
@@ -85,7 +89,7 @@ for kind, count in kinds.most_common(15):
  ...
 ```
 
-This works on most syslog-style files without knowing their content in advance. `Failed password for` is the line to count attempts with. Two other lines come back later: `message repeated` and `Disconnecting: Too many`.
+This works on most syslog-style files without knowing their content in advance. `Failed password for` is the line to count attempts with. Two other messages are used later: `message repeated` and `Disconnecting: Too many`.
 
 ## Step 2: Find the Repeated Messages
 
@@ -121,6 +125,7 @@ pattern = re.compile(
     r"from (?P<ip>[\d.]+) port"
 )
 
+# try the pattern on every line; keep the fields of the lines it matches
 rows = [m.groupdict() for line in lines if (m := pattern.match(line))]
 df = pd.DataFrame(rows)
 ```
@@ -161,9 +166,9 @@ df["invalid"] = df["invalid"].notna()
 - **`attempts`**: `pd.to_numeric` turns `"5"` into 5, `fillna(1)` fills the empty values of normal lines with 1, and `astype(int)` makes them whole numbers. A normal line is 1 attempt, and a summary line is the number it states.
 - **`invalid`**: `notna()` gives `True` where the text `invalid user ` was and `False` where the cell was empty.
 
-The conversion has to come before the fill. Filling the text column with the number 1 first mixes text and numbers in one column, which pandas currently allows with a warning and a future version will refuse.
+The conversion has to come before the fill. Filling the text column with the number 1 first mixes text and numbers in one column, which pandas currently allows with a warning and a future version will turn into an error.
 
-The totals show what the summary lines were hiding: 197,769 rows but **344,813 attempts**, 75% more. 182 of them succeeded.
+The totals show what the summary lines were hiding: 197,769 rows but **344,813 attempts**, 74% more. 182 of them succeeded.
 
 The timestamps are text too. Syslog timestamps have no year, and pandas needs one to build a date. Given none, it uses 1900 without saying so. Adding a year explicitly at least makes the choice visible:
 
@@ -202,7 +207,7 @@ While preparing this lab, the `invalid` cell ran twice by accident, and every IP
 
 ## Step 5: One Row per IP
 
-Each label describes a source IP. "This IP is brute-forcing" is something a detector can act on, while one failed password on its own says nothing. `groupby` collects all rows from the same IP, and `agg` reduces each group to one row:
+Each label describes a source IP. "This IP is brute-forcing" is something a detector can act on, while one failed password on its own is not enough to act on. `groupby` collects all rows from the same IP, and `agg` reduces each group to one row:
 
 ```python
 df["invalid_attempts"] = df["attempts"] * df["invalid"]
@@ -296,6 +301,8 @@ per_ip["is_attack"] = (per_ip["label"] != "benign").astype(int)
 | spray | 154 |
 | benign | 42 |
 
+![The final rules as a chain of questions over 1,042 source IPs. Logged in at least once: benign, 42 IPs, real users with 9 accounts between them that no attacker tried. Otherwise, tried 5 or more usernames: spray, 154 IPs, spraying or username enumeration. Otherwise, 6 attempts or fewer: probe, 658 IPs, one connection's worth since OpenSSH allows 6 password tries per connection. Everything else: brute force, 188 IPs, more than one connection on 1 to 4 usernames.](/images/ai-ssh-attackers/rules.svg)
+
 `is_attack` is a second label with two classes: 1 for every attack type and 0 for benign, the format models expect. It is the label to train on first, since blocking an IP does not depend on the type of attack. The split is 1,000 attackers to 42 real users. A model that answered "attack" every time would be 96% accurate and would block every real user.
 
 `default="unclear"` stays as a check. Every IP now matches a rule, so an `unclear` appearing later means the data has changed in a way the rules do not cover.
@@ -314,6 +321,7 @@ per_ip.to_csv("data/ssh_per_ip.csv")
 skewed = ["attempts", "users", "hours_active"]
 print(per_ip[skewed].skew().round(1))
 
+# new columns log_attempts, log_users and log_hours_active
 per_ip[[f"log_{c}" for c in skewed]] = np.log1p(per_ip[skewed])
 print(per_ip[[f"log_{c}" for c in skewed]].skew().round(1))
 ```
@@ -324,7 +332,7 @@ print(per_ip[[f"log_{c}" for c in skewed]].skew().round(1))
 | users | 7.4 | 2.4 |
 | hours_active | 3.0 | 1.6 |
 
-The transformed columns are still skewed, but the largest values no longer set the scale. `invalid_share` is left as it is, because it already runs from 0 to 1. The original columns stay in the table for reading.
+`np.log1p` takes the logarithm of 1 plus the value, so 0 stays 0. `.skew()` gives 0 for a symmetric column, and above 1 means strongly skewed. The transformed columns are still skewed, but the largest values no longer set the scale. `invalid_share` is left as it is, because it already runs from 0 to 1. The original columns stay in the table for reading.
 
 ## Step 8: Split into Training and Test Sets
 
@@ -347,7 +355,7 @@ X_train, X_test, y_train, y_test = train_test_split(
 - **`successes`**: the label was made from it. Rule 1 says that any IP with a successful login is benign, so a model given this column scores 100% by copying the answer from it. That is [leakage](/collections/ai-security/ai-datasets#leakage).
 - **`label`**: it is the answer, in text form.
 
-A quarter of the IPs go to the test set. With only 42 benign IPs, `stratify=y` is needed: without it, the test set got 7 benign IPs with one random seed and 13 with another. With it:
+A quarter of the IPs go to the test set. `stratify=y` keeps the same share of real users in both sets. With only 42 benign IPs, it is needed: without it, the test set got 7 benign IPs with one random seed and 13 with another. With it:
 
 | Set | IPs | Attackers | Benign |
 |---|---|---|---|
@@ -358,6 +366,6 @@ Both sets keep the dataset's 4% of real users.
 
 ## What These Labels Can and Cannot Show
 
-The labels come from rules on the same features the model trains on. A model trained on them mostly learns the rules back, so a high test score only shows that it copied them. These rule-made labels work as practice data for preprocessing and training. Measuring a real detector needs labels from an independent source, such as attacks run against the server on purpose, or IPs confirmed by incident response.
+The labels come from rules on the same features the model trains on. A model trained on them mostly learns to reproduce the rules, so a high test score only shows that it copied them. These rule-made labels work as practice data for preprocessing and training. Measuring a real detector needs labels from an independent source, such as attacks run against the server on purpose, or IPs confirmed by incident response.
 
 Anyone who knows the rules can also avoid them. An attacker spreading a brute force across thousands of IPs, each making at most 6 attempts, ends up with every IP labeled a probe, and the pattern only shows across IPs.

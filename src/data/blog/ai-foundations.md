@@ -93,11 +93,13 @@ RNNs are built for sequences such as text and speech, where order changes the me
 
 Predicting the next word is a typical use. After "The clouds are dark, it is going to", the hidden state still holds "clouds" and "dark", and the network predicts "rain". Phone keyboard suggestions and Google Translate before 2017 used RNNs.
 
-RNNs have two problems. Information from early in a long sequence fades as the hidden state is overwritten, so by word 200 the network has little left of word 1. And because each step depends on the one before, the sequence cannot be processed in parallel, which makes training slow.
+RNNs have two problems. Information from early in a long sequence fades as the hidden state is overwritten, and during training the gradient updates shrink toward zero across many steps (the **vanishing gradient problem**), so by word 200 the network struggles to learn links back to word 1. And because each step depends on the one before, the sequence cannot be processed in parallel, which makes training slow.
+
+**LSTMs (Long Short-Term Memory)** and **GRUs (Gated Recurrent Units)** are RNN variants that add gates to control what to keep and what to forget, letting them retain much longer context. **Bidirectional RNNs** read a sequence both forward and backward so each word sees context from both sides before predicting.
 
 ### Transformers
 
-Transformers, introduced in 2017, process the whole sequence at once instead of one word at a time. Their core mechanism is self-attention: for each word, the model computes a score against every other word in the input, and builds that word's representation mostly from the high-scoring ones.
+Transformers, introduced in Google's 2017 paper *"Attention Is All You Need"* (Vaswani et al., 2017), process the whole sequence at once instead of one word at a time. Their core mechanism is self-attention: for each word, the model computes a score against every other word in the input, and builds that word's representation mostly from the high-scoring ones.
 
 In "The animal didn't cross the street because it was too tired", a trained model scores "it" highly against "animal". Change "tired" to "wide" and the high score moves to "street". The distance between the words makes no difference, which is what "long-range dependencies" means: links between words that sit far apart.
 

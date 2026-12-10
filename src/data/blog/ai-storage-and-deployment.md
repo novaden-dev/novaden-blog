@@ -6,7 +6,7 @@ handbook: ai-security
 tags: ["ai"]
 draft: false
 pubDatetime: 2026-11-18T00:00:00+03:00
-description: "How an ML system's stored data, model files, deployment path, servers and framework code get attacked: excess data kept, open storage, a swapped model file, a compromised GPU server, and a model file that runs code when it is loaded, with checks that stop each."
+description: "How an ML system's stored data, model files, deployment path, servers and framework code get attacked: excess data kept, open storage, a swapped model file, a compromised GPU server, a payload hidden in the model's own weights, and a model file that runs code when it is loaded, with checks that stop each."
 ---
 
 ## Introduction
@@ -112,6 +112,37 @@ An attacker who can put a file like this in the model bucket, or publish it on a
 
 Other framework features run code from the model's source as well. Keras models can contain `Lambda` layers that hold Python code, and Hugging Face's `trust_remote_code=True` option runs the Python files that come with a model repository. Vulnerabilities in the frameworks themselves, such as the `weights_only` bypass in old PyTorch versions listed in the overview note, also turn a model file into code execution.
 
+## Hiding a Payload in the Weights
+
+A model file that runs code still has to carry the code it runs. A payload left in the pickle stream as a plain string is easy to find: `strings` on the file prints it. Tensor steganography stores the payload inside the model's own numbers instead, so the file looks like an ordinary set of weights.
+
+A trained model is a `state_dict`, a dictionary from layer names to tensors of 32-bit floats. The shop's fraud model has thousands of these weights, far more values than the few features it reads, and an attacker who can write the model file can hide data across them.
+
+### The least significant bit of a float
+
+A 32-bit float stores a number as one sign bit, 8 exponent bits, and 23 fraction bits. The lowest fraction bits change the value by the smallest amount the format can represent. Overwriting the bottom 2 bits of a weight moves it by a few parts in ten million, well below the precision the model's accuracy depends on, so the file scores the same on every test after the change.
+
+LSB steganography writes the payload into those low bits, one float at a time. Each float gives up its lowest `n` bits to hold the next `n` bits of the payload, and the value barely moves:
+
+```python
+import struct
+
+def hide_two_bits(weight, payload_bits):       # payload_bits holds two bits, 0 to 3
+    raw = struct.unpack(">I", struct.pack(">f", weight))[0]   # read the float as a 32-bit integer
+    raw = (raw & ~0b11) | payload_bits         # clear the low 2 bits, write the payload bits
+    return struct.unpack(">f", struct.pack(">I", raw))[0]
+```
+
+Reading the payload back is the same walk in reverse: the low bits of each float are collected and reassembled into bytes. A length prefix written first says how many bytes to read, so the decoder knows where the payload ends.
+
+### How much fits
+
+Each float carries `n` payload bits, so a tensor of `E` elements holds `E * n / 8` bytes. A tensor of 100,000 weights at 2 bits each holds 25,000 bytes, room for a script several pages long. More bits per float store more data but move the weights further from their trained values, which makes a check of the weight distribution more likely to flag the file.
+
+### Decoding and running it on load
+
+Steganography only stores the payload. Something still has to read it back and run it, and the pickle trick from the previous section is that trigger. The attacker saves a wrapper object whose `__reduce__` returns loader code. When the serving program calls `torch.load`, the loader reads the low bits of the weights, reassembles the payload, and runs it. The weights look normal, the file loads a working model, and the code runs, all from a single `torch.load`.
+
 ## Remediation
 
 Keep only the data the system needs, restrict who can read and write each store, and verify every file before the serving program loads it.
@@ -123,6 +154,7 @@ Keep only the data the system needs, restrict who can read and write each store,
 - Turn on versioning for the model bucket so an overwritten file can be recovered, and object lock (a setting that blocks deletes and overwrites for a set period) for approved model files.
 - Hash or sign each model file when it passes evaluation, and verify it before loading. Store the hash or signature separately from the bucket.
 - Save models in a format that cannot run code, such as `safetensors` (a format that stores only the numbers of the weights), and load pickle files only from sources that the shop controls. Use `weights_only=True` in `torch.load` on a patched PyTorch version, and leave `trust_remote_code` off unless the code has been reviewed.
+- Data hidden in the low bits of the weights leaves the file a valid model that still passes accuracy tests, so an attacker can smuggle a payload or exfiltrate data inside it. The weight hash above still catches it, because the altered weights no longer match the approved file, and `safetensors` removes the pickle trigger that would decode and run such a payload.
 - Run the serving program as a non-root user in a container with a read-only file system, and give its cloud role access to the model bucket only.
 - Block access to the instance metadata address from the serving program, or require the token-based version of the metadata service.
 - Keep Jupyter, Ray, MLflow and serving management APIs off the internet and behind authentication, and patch ML frameworks and serving software on the same schedule as the rest of the servers.
