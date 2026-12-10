@@ -122,6 +122,12 @@ entries:
   - id: ai-038
     post: ai-adversarial-tuning
     section: "AI Defense"
+  - id: ai-040
+    post: ai-privacy
+    section: "AI Privacy"
+  - id: ai-041
+    post: ai-shadow-model-attack
+    section: "AI Privacy"
   - id: ai-009
     post: ai-ssh-attackers
     section: "Labs"
