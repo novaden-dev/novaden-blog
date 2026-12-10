@@ -110,6 +110,18 @@ entries:
   - id: ai-039
     post: ai-deepfool
     section: "Evasion Attacks"
+  - id: ai-034
+    post: ai-defense
+    section: "AI Defense"
+  - id: ai-035
+    post: ai-llm-guardrails
+    section: "AI Defense"
+  - id: ai-037
+    post: ai-adversarial-training
+    section: "AI Defense"
+  - id: ai-038
+    post: ai-adversarial-tuning
+    section: "AI Defense"
   - id: ai-009
     post: ai-ssh-attackers
     section: "Labs"
