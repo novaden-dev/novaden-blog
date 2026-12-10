@@ -80,3 +80,48 @@ If a numbered step says "drop X into Y", the reader needs to know where X comes 
 After editing, reread the full file once more, then grep (scoped to that file only, not the repo) for the pattern classes above: em dash, `worth `, `the one to`, `the one worth`, `usual trap`, `catch,`, `fiddly`, `refuses to`, `sends home`, `never heard`, `the piece that`, `that matter`, `disambiguate`, `build habits`, `batteries`, superlatives. Report what was fixed, and say explicitly that the whole file was checked, not just flagged lines.
 
 When the user quotes a phrase as an objection, it is an example of the class, not a request to fix exactly that one instance.
+
+## Technical Explanations and Code Pacing (src/data/blog/*.md)
+
+Match the teaching style of `ai-fgsm.md`, `ai-gradient-evasion.md`, and `ai-evasion.md` when explaining math, algorithms, or code:
+
+- **Explain the real idea directly, not the academic paper's derivation**: do not start with a toy special case (such as a linear binary classifier) just because the paper derived it first if jumping straight to the real multi-class case is simpler. Cut unnecessary math or framework jargon (`pre-softmax logit`, `linearized hyperplane`, `log_softmax` cancellation proofs) unless the reader actually needs it to use the concept.
+- **Concrete words over placeholder letters and sign gymnastics**: write prose and formulas with everyday words and real examples (`cat` and `dog`, `estimated distance = points behind ÷ closing speed`, `adversarial = clip(original + ε × sign(gradient), 0, 1)`) rather than abstract symbols (`orig`, `k`, `w'_k`, `f'_k`, `k₀`, `||w||₂²`) or negative-gap sign flips. Do not reuse a symbol for a different concept than the rest of the handbook (for example, do not use `w` for an input gradient when `w` means weights elsewhere).
+- **Concrete worked tables**: for any algorithm that compares candidates or updates values, include a small worked example (2 to 4 rows with exact, easy-to-check numbers) showing the real calculation, not just an abstract formula. Avoid degenerate numbers like a length of `1.0` that hide what dividing or scaling actually does.
+- **Small, single-purpose code blocks**: split long implementations into short functions (roughly 10 to 30 lines each, one job per function) and explain each piece right before showing it. Keep code variable names aligned with the plain words used in the explanation above (`points_behind`, `closing_speed`, `direction`).
+- **Re-ground prerequisite terms inline**: when a section builds on a concept from an earlier note (such as input gradients or L2 length), add a brief plain-language reminder of what it means in this context alongside the link rather than stacking multiple abstractions in a row.
+
+## Figures and Diagrams
+
+Posts under `src/data/blog/<slug>.md` keep their assets in `public/images/<slug>/` and reference them as `![descriptive alt text](/images/<slug>/<file>.svg)`. Two diagram pipelines are used depending on the content:
+
+### 1. Matplotlib figures (plots, geometry, decision boundaries)
+
+- **Script location**: `scripts/figures/<slug_with_underscores>.py` (e.g. `scripts/figures/ai_fgsm.py`).
+- **Shared theme**: import `BLUE`, `INK`, `MUTED`, `ORANGE`, `plt`, and `save` from `scripts/figures/style.py`. It sets `svg.fonttype = "path"`, `svg.hashsalt = "novaden"`, light card background (`#f8fafc`), and strips SVG date metadata (`metadata={"Date": None}`) so re-runs stay deterministic.
+- **Matching Excalidraw cards**: when a plot sits alongside Excalidraw diagrams on a white card, load `scripts/figures/fonts/nunito-400.ttf` and `nunito-700.ttf` and use `#ffffff` background, `#1e1e1e` ink, `#495057` muted, `#1971c2` blue, and `#e8590c` orange (see `scripts/figures/ai_decision_trees.py`).
+- **Run from the repo root**:
+  ```bash
+  scripts/figures/.venv/bin/python scripts/figures/<script>.py
+  ```
+- **Output**: writes deterministic `.svg` files directly into `public/images/<slug>/`.
+
+### 2. Excalidraw diagrams (loops, pipelines, conceptual flows, mind maps)
+
+- **Stored as pairs** in `public/images/<slug>/`: `<name>.excalidraw` (editable JSON source, `"version": 2`) alongside `<name>.svg` (exported SVG embedded in the post).
+- **Authoring the scene**: generate the `.excalidraw` JSON with a Python script using free text elements (`containerId: null`, `autoResize: false`, fixed `width`, `lineHeight: 1.25`). Avoid the `→` glyph in Nunito (it renders tiny); use arrows or plain words instead.
+- **Consistent palette** (matching `public/images/ai-fgsm/ifgsm-loop.excalidraw` and `public/images/ai-gradient-evasion/training-vs-attack.excalidraw`):
+  - Canvas background: `#ffffff`
+  - Titles and box headers: `Excalifont` (`fontFamily: 5`), size `27` for main title and `21` for section/box headers
+  - Body text: `Nunito` (`fontFamily: 6`), size `17.5`, `#1e1e1e`
+  - Blue steps (forward pass / normal flow): fill `#e7f5ff`, stroke `#1971c2`
+  - Orange steps (attack / update / loop): fill `#fff4e6`, stroke `#e8590c`
+  - Purple (optional third track): fill `#f3f0ff`, stroke `#6741d9`
+  - Neutral arrows and dashed fixed/footer boxes: stroke `#495057` / `#868e96`, fill `#f8f9fa`
+- **Exporting `.excalidraw` to `.svg`** (using headless Chrome over CDP + `@excalidraw/excalidraw@0.18.0` from `esm.sh`, with `exportPadding: 24` as a top-level option):
+  ```bash
+  node scripts/figures/export_excalidraw.mjs public/images/<slug>/<name>.excalidraw public/images/<slug>/<name>.svg [preview.png]
+  ```
+- **Visual check**: pass a scratch `[preview.png]` path (outside `public/`) and visually inspect the rendered image to verify there is no text clipping, overlap, or misrouted arrow before finishing.
+
+
