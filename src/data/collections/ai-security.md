@@ -32,11 +32,20 @@ entries:
   - id: ai-011
     post: ai-naive-bayes
     section: "Machine Learning"
+  - id: ai-044
+    post: ai-unsupervised-learning
+    section: "Machine Learning"
+  - id: ai-045
+    post: ai-reinforcement-learning
+    section: "Machine Learning"
   - id: ai-014
     post: ai-neural-networks
     section: "Machine Learning"
   - id: ai-015
     post: ai-cnns
+    section: "Machine Learning"
+  - id: ai-046
+    post: ai-generative-ai
     section: "Machine Learning"
   - id: ai-007
     post: ai-tools
