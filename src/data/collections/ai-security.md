@@ -101,6 +101,15 @@ entries:
   - id: ai-030
     post: ai-evasion
     section: "Evasion Attacks"
+  - id: ai-032
+    post: ai-gradient-evasion
+    section: "Evasion Attacks"
+  - id: ai-033
+    post: ai-fgsm
+    section: "Evasion Attacks"
+  - id: ai-039
+    post: ai-deepfool
+    section: "Evasion Attacks"
   - id: ai-009
     post: ai-ssh-attackers
     section: "Labs"
