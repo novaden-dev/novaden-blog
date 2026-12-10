@@ -32,3 +32,9 @@ _TO_BE_DELETED_*/
 # python env for generating post figures
 scripts/figures/.venv/
 __pycache__/
+
+# local checklists and private study notes
+ai-notes-review.md
+mas-study-checklist.md
+src/data/blog/mobile-practice-labs.md
+
