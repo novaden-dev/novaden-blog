@@ -9,7 +9,7 @@
     <dc:format>image/svg+xml</dc:format>
     <dc:creator>
      <cc:Agent>
-      <dc:title>Matplotlib v3.9.2, https://matplotlib.org/</dc:title>
+      <dc:title>Matplotlib v3.10.9, https://matplotlib.org/</dc:title>
      </cc:Agent>
     </dc:creator>
    </cc:Work>
@@ -255,13 +255,13 @@ z
 " transform="scale(0.015625)"/>
      </defs>
      <use xlink:href="#DejaVuSans-Bold-3c1"/>
-     <use xlink:href="#DejaVuSans-Bold-20" x="71.582031"/>
-     <use xlink:href="#DejaVuSans-Bold-3d" x="106.396484"/>
-     <use xlink:href="#DejaVuSans-Bold-20" x="190.185547"/>
-     <use xlink:href="#DejaVuSans-Bold-30" x="225"/>
-     <use xlink:href="#DejaVuSans-Bold-2e" x="294.580078"/>
-     <use xlink:href="#DejaVuSans-Bold-39" x="332.568359"/>
-     <use xlink:href="#DejaVuSans-Bold-35" x="402.148438"/>
+     <use xlink:href="#DejaVuSans-Bold-20" transform="translate(71.582031 0)"/>
+     <use xlink:href="#DejaVuSans-Bold-3d" transform="translate(106.396484 0)"/>
+     <use xlink:href="#DejaVuSans-Bold-20" transform="translate(190.185547 0)"/>
+     <use xlink:href="#DejaVuSans-Bold-30" transform="translate(225 0)"/>
+     <use xlink:href="#DejaVuSans-Bold-2e" transform="translate(294.580078 0)"/>
+     <use xlink:href="#DejaVuSans-Bold-39" transform="translate(332.568359 0)"/>
+     <use xlink:href="#DejaVuSans-Bold-35" transform="translate(402.148438 0)"/>
     </g>
    </g>
   </g>
@@ -374,13 +374,13 @@ z
 " transform="scale(0.015625)"/>
      </defs>
      <use xlink:href="#DejaVuSans-Bold-3c1"/>
-     <use xlink:href="#DejaVuSans-Bold-20" x="71.582031"/>
-     <use xlink:href="#DejaVuSans-Bold-3d" x="106.396484"/>
-     <use xlink:href="#DejaVuSans-Bold-20" x="190.185547"/>
-     <use xlink:href="#DejaVuSans-Bold-30" x="225"/>
-     <use xlink:href="#DejaVuSans-Bold-2e" x="294.580078"/>
-     <use xlink:href="#DejaVuSans-Bold-30" x="332.568359"/>
-     <use xlink:href="#DejaVuSans-Bold-31" x="402.148438"/>
+     <use xlink:href="#DejaVuSans-Bold-20" transform="translate(71.582031 0)"/>
+     <use xlink:href="#DejaVuSans-Bold-3d" transform="translate(106.396484 0)"/>
+     <use xlink:href="#DejaVuSans-Bold-20" transform="translate(190.185547 0)"/>
+     <use xlink:href="#DejaVuSans-Bold-30" transform="translate(225 0)"/>
+     <use xlink:href="#DejaVuSans-Bold-2e" transform="translate(294.580078 0)"/>
+     <use xlink:href="#DejaVuSans-Bold-30" transform="translate(332.568359 0)"/>
+     <use xlink:href="#DejaVuSans-Bold-31" transform="translate(402.148438 0)"/>
     </g>
    </g>
   </g>
@@ -492,14 +492,14 @@ z
 " transform="scale(0.015625)"/>
      </defs>
      <use xlink:href="#DejaVuSans-Bold-3c1"/>
-     <use xlink:href="#DejaVuSans-Bold-20" x="71.582031"/>
-     <use xlink:href="#DejaVuSans-Bold-3d" x="106.396484"/>
-     <use xlink:href="#DejaVuSans-Bold-20" x="190.185547"/>
-     <use xlink:href="#DejaVuSans-Bold-2d" x="225"/>
-     <use xlink:href="#DejaVuSans-Bold-30" x="266.503906"/>
-     <use xlink:href="#DejaVuSans-Bold-2e" x="336.083984"/>
-     <use xlink:href="#DejaVuSans-Bold-39" x="374.072266"/>
-     <use xlink:href="#DejaVuSans-Bold-36" x="443.652344"/>
+     <use xlink:href="#DejaVuSans-Bold-20" transform="translate(71.582031 0)"/>
+     <use xlink:href="#DejaVuSans-Bold-3d" transform="translate(106.396484 0)"/>
+     <use xlink:href="#DejaVuSans-Bold-20" transform="translate(190.185547 0)"/>
+     <use xlink:href="#DejaVuSans-Bold-2d" transform="translate(225 0)"/>
+     <use xlink:href="#DejaVuSans-Bold-30" transform="translate(266.503906 0)"/>
+     <use xlink:href="#DejaVuSans-Bold-2e" transform="translate(336.083984 0)"/>
+     <use xlink:href="#DejaVuSans-Bold-39" transform="translate(374.072266 0)"/>
+     <use xlink:href="#DejaVuSans-Bold-36" transform="translate(443.652344 0)"/>
     </g>
    </g>
   </g>

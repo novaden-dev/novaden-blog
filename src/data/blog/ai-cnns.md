@@ -11,9 +11,7 @@ description: "How convolutional networks process images, and how to reuse one tr
 
 ## Introduction
 
-A convolutional neural network (CNN) is a [neural network](/collections/ai-security/ai-neural-networks) built for grid-shaped data such as images. [The foundations note](/collections/ai-security/ai-foundations#convolutional-neural-networks-cnns) describes the idea: small filters slide across the image, and later layers combine what earlier layers found into larger shapes. This note covers how that works in numbers, and how a CNN trained on millions of photos can be reused to classify something else, such as malware.
-
-Training a large CNN from scratch takes millions of labeled images. Transfer learning starts instead from a network someone else trained on a large dataset, keeps most of its layers, and trains only a new last layer on the new task. A few thousand labeled samples are then enough.
+A convolutional neural network (CNN) is a [neural network](/collections/ai-security/ai-neural-networks) built for grid-shaped data such as images. [The foundations note](/collections/ai-security/ai-foundations#convolutional-neural-networks-cnns) introduces the idea, and the [Convolution](#convolution) section below shows how it works in numbers. This note also covers how a CNN trained on over a million photos can be reused to classify something else, such as malware.
 
 The examples classify malware samples into families using [Malimg](https://vision.ece.ucsb.edu/node/563), a public dataset of 9,339 Windows malware samples from 25 families, published as images.
 
@@ -36,6 +34,10 @@ Malimg picks the width from the file size, from 32 pixels for files under 10 KB 
 
 The image shows the layout of the file. The sections of a Windows executable, such as the code, the data and the zero padding between them, appear as bands with different textures: padding is a black area, and compressed or encrypted data looks like noise. Samples of one family are usually built from the same code with small changes, so their images look alike, and a CNN can learn those textures without anyone writing rules about the file format.
 
+Three samples from each of three Malimg families, scaled to the same height. The label under each image gives its real size:
+
+![Nine grayscale malware images in three rows. Dialplatform.B: three narrow images, 64 by 216 pixels, with noisy bands, a black band and a fine texture at the bottom, laid out the same way in all three. Allaple.A: three images about 256 pixels square, a darker band at the top over noise. Yuner.A: three images of 768 by 683 pixels, gray noise with a bright stripe near the top and dark and white bands at the bottom, almost identical to each other.](/images/ai-cnns/malimg-samples.png)
+
 The image does not show what the program does when it runs:
 
 - **Packing**: a packer compresses or encrypts a program and adds a small stub that unpacks it at run time. Two unrelated programs packed with the same packer can produce similar images, and one family repacked with a different packer can look completely different.
@@ -45,9 +47,20 @@ The image does not show what the program does when it runs:
 
 ### Filters
 
-A filter is a small grid of weights, such as 3 × 3. It is placed over the top left corner of the image, each pixel is multiplied by the weight above it, and the nine products are added. The sum is one output value. The filter then moves one pixel to the right and repeats, row by row, across the whole image. The grid of outputs is called a feature map.
+A weight is a number that an input is multiplied by. It sets how much that input counts toward a sum, and in which direction: a large weight makes the input count more, a weight of 0 ignores it, and a negative weight subtracts it. Multiplying each input by its weight and adding the results gives a weighted sum, the same calculation each unit of a [neural network layer](/collections/ai-security/ai-neural-networks#a-layer-is-many-weighted-sums) does.
 
-A filter that detects vertical edges, where dark pixels on the left meet bright pixels on the right:
+Three pixels in a row, with the weights -1, 0 and 1:
+
+| Pixels | Weighted sum |
+|---|---|
+| 0, 0, 9 (dark, dark, bright) | (-1 × 0) + (0 × 0) + (1 × 9) = 9 |
+| 9, 9, 9 (all bright) | (-1 × 9) + (0 × 9) + (1 × 9) = 0 |
+
+These weights subtract the left pixel, ignore the middle one and add the right one, so the sum is high only where the right side is brighter than the left side. Different weights make the same calculation detect a different pattern.
+
+A filter is a small grid of weights, such as 3 × 3. It is placed over the top left corner of the image, each pixel is multiplied by the weight at the same position in the filter, and the nine products are added. The filter also has one bias, a single number added to that total. The result is one output value. The filter then moves one pixel to the right and repeats. At the end of a row, it moves down one pixel and starts again at the left edge, until it has covered the whole image. The grid of outputs is called a feature map.
+
+A filter that detects vertical edges, where dark pixels on the left meet bright pixels on the right, uses the weights -1, 0 and 1 in every row:
 
 $$
 \text{filter} = \begin{bmatrix} -1 & 0 & 1 \\ -1 & 0 & 1 \\ -1 & 0 & 1 \end{bmatrix}
@@ -55,21 +68,23 @@ $$
 \text{image} = \begin{bmatrix} 0 & 0 & 9 & 9 & 9 \\ 0 & 0 & 9 & 9 & 9 \\ 0 & 0 & 9 & 9 & 9 \end{bmatrix}
 $$
 
-The filter fits in three positions across this image:
+The filter fits in three positions across this image. The three rows of the image are identical, so each output is three times the weighted sum of one row, with a bias of 0:
 
-| Columns covered | Pixels in each row | Sum per row | Output |
+| Columns covered | Pixels in each row | Weighted sum per row | Output |
 |---|---|---|---|
-| 1 to 3 | 0, 0, 9 | -0 + 0 + 9 = 9 | 27 |
-| 2 to 4 | 0, 9, 9 | -0 + 0 + 9 = 9 | 27 |
-| 3 to 5 | 9, 9, 9 | -9 + 0 + 9 = 0 | 0 |
+| 1 to 3 | 0, 0, 9 | (-1 × 0) + (0 × 0) + (1 × 9) = 9 | 27 |
+| 2 to 4 | 0, 9, 9 | (-1 × 0) + (0 × 9) + (1 × 9) = 9 | 27 |
+| 3 to 5 | 9, 9, 9 | (-1 × 9) + (0 × 9) + (1 × 9) = 0 | 0 |
 
-The output is high where the filter covers the edge and 0 where the area is flat. The weights of the filters are not written by hand: they are parameters, and training sets them like any other weight.
+The output is high where the filter covers the edge and 0 where the area is flat. Nobody writes these weights by hand. Training starts every weight and bias at a random value and adjusts them a small step at a time, as described in [Training](/collections/ai-security/ai-neural-networks#training) in the Neural Networks note. The edge filter in this example is one possible result.
 
 A convolutional layer has many filters, such as 64, and each produces its own feature map. A color image has 3 channels (red, green and blue), so each filter in the first layer is 3 × 3 × 3 and reads all three channels at once. The next layer then has 64 channels as input, one per feature map.
 
+Filter sizes are odd, so that each output lines up with one center pixel. 3 × 3 is the smallest odd size that covers a pixel and its neighbors. Stacked layers cover larger areas: each output of a second 3 × 3 layer reads a 3 × 3 patch of the first layer's outputs, and those depend on a 5 × 5 area of the image. Two 3 × 3 layers use 9 + 9 = 18 weights per channel to cover that area, and a single 5 × 5 filter uses 25. ResNet50 uses 3 × 3 filters for every layer that combines neighboring pixels, apart from a 7 × 7 filter in its first layer.
+
 ### Why convolution fits images
 
-The same filter is applied at every position, so a layer of 64 filters of 3 × 3 × 3 has $$64 \times 27 + 64 = 1{,}792$$ parameters, whatever the size of the image. A [fully connected layer](/collections/ai-security/ai-neural-networks#a-layer-is-many-weighted-sums) with 1,000 units reading a 224 × 224 color image has $$224 \times 224 \times 3 \times 1{,}000 \approx 150$$ million weights. Applying the same filter everywhere also means a pattern is detected wherever it appears in the image.
+The same filter is applied at every position, so a layer of 64 filters of 3 × 3 × 3 has $$64 \times 27 + 64 = 1{,}792$$ parameters (27 weights and one bias per filter), whatever the size of the image. A [fully connected layer](/collections/ai-security/ai-neural-networks#a-layer-is-many-weighted-sums) with 1,000 units reading a 224 × 224 color image has $$224 \times 224 \times 3 \times 1{,}000 \approx 150$$ million weights. Applying the same filter everywhere also means a pattern is detected wherever it appears in the image.
 
 ### Pooling
 
@@ -92,6 +107,10 @@ This addition is called a residual connection (or skip connection). During backp
 The last convolutional block outputs 2,048 feature maps, and averaging each one gives 2,048 numbers per image. The last layer, `fc`, is a fully connected layer from those 2,048 numbers to the 1,000 ImageNet classes. In total, ResNet50 has 25,557,032 parameters.
 
 ## Transfer Learning
+
+Training a CNN from scratch means learning every filter from random weights, which needs a large labeled dataset, such as the 1.28 million ImageNet photos ResNet50 was trained on. Transfer learning starts from a network that has already been trained, keeps its layers, and replaces the last layer with one for the new classes. The early layers already detect edges and textures, so the new task needs far fewer labeled samples. The Malimg examples in this note use 9,339.
+
+![Three-stage transfer learning pipeline with ResNet50 for malware classification. Left blue box, Malware image: bytes as grayscale, resized 224 x 224, 3 RGB channels, ImageNet normalized. An arrow leads to the middle dashed purple box, Pretrained ResNet50 (frozen): conv, ReLU, pooling, skip blocks with ImageNet edge and texture filters, requires_grad = False, kept in eval() mode. An arrow labeled 2,048 features leads to the right orange box, New fc head (trainable): Linear(2048, 1000) + ReLU, Linear(1000, 25), requires_grad = True, train() mode. An arrow leads down to a blue box labeled 25 malware family logits. A dashed footer notes that feature extraction trains only the orange head, while fine-tuning also unfreezes layer4 with a smaller learning rate of 0.0001.](/images/ai-cnns/transfer-learning.svg)
 
 ### What transfers
 
@@ -188,7 +207,7 @@ Photos are often augmented during training: randomly flipped, rotated or cropped
 
 Image datasets are often stored as one folder per class:
 
-```
+```text
 malimg/
 ├── Adialer.C/
 │   ├── 000bde2e9a94ba41c0c111ffd80647c2.png

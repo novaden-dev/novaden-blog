@@ -78,8 +78,58 @@ def correlation():
     save(fig, OUT / "correlation.svg")
 
 
+def norms():
+    fig, ax = plt.subplots(figsize=(7.6, 4.6))
+    ax.set_xlim(0, 10)
+    ax.set_ylim(0, 10)
+    ax.set_xticks(range(0, 11))
+    ax.set_yticks(range(0, 11))
+    ax.set_aspect("equal", adjustable="box")
+
+    # L1 path along the grid: (2, 1) -> (8, 1) -> (8, 9)
+    ax.plot(
+        [2, 8, 8],
+        [1, 1, 9],
+        color=ORANGE,
+        linewidth=3,
+        linestyle="--",
+        label="L1 = 14 (along the grid)",
+        zorder=3,
+    )
+    # L2 straight-line path: (2, 1) -> (8, 9)
+    ax.plot(
+        [2, 8],
+        [1, 9],
+        color=BLUE,
+        linewidth=3,
+        label="L2 = 10 (straight line)",
+        zorder=4,
+    )
+
+    # Endpoints
+    ax.scatter([2, 8], [1, 9], color=INK, s=65, zorder=5)
+    ax.annotate("a = (2, 1)", (2, 1), xytext=(0.6, 0.25), color=INK, fontsize=11, fontweight="bold")
+    ax.annotate("b = (8, 9)", (8, 9), xytext=(5.5, 9.25), color=INK, fontsize=11, fontweight="bold")
+
+    # Step labels
+    ax.text(5.0, 0.45, "6 across", color=ORANGE, fontsize=10.5, ha="center", fontweight="bold")
+    ax.text(8.25, 5.0, "8 up", color=ORANGE, fontsize=10.5, va="center", fontweight="bold")
+
+    ax.set_title("Distance from a to b: L2 (straight line) vs L1 (along the grid)")
+    ax.legend(
+        loc="center left",
+        bbox_to_anchor=(1.04, 0.55),
+        frameon=False,
+        fontsize=11,
+        title="Distance a to b",
+        title_fontproperties={"weight": "bold", "size": 11.5},
+    )
+    save(fig, OUT / "norms.svg")
+
+
 if __name__ == "__main__":
     sigmoid()
     log_loss()
+    norms()
     correlation()
     print("wrote", sorted(p.name for p in OUT.iterdir()))
