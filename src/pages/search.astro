@@ -61,20 +61,24 @@ const backUrl = SITE.showBackButton ? `${Astro.url.pathname}` : "/";
 
       // Init pagefind ui
       let search;
+      let urlTimer: ReturnType<typeof setTimeout> | undefined;
       try {
         search = new PagefindUI({
           element: "#pagefind-search",
           showImages: false,
           showSubResults: true,
           processTerm: function (term: string) {
-            params.set("q", term); // Update the `q` parameter in the URL
-            history.replaceState(history.state, "", "?" + params.toString()); // Push the new URL without reloading
+            clearTimeout(urlTimer);
+            urlTimer = setTimeout(() => {
+              params.set("q", term); // Update the `q` parameter in the URL
+              history.replaceState(history.state, "", "?" + params.toString()); // Push the new URL without reloading
 
-            const backUrl = pageFindSearch?.dataset?.backurl;
-            sessionStorage.setItem(
-              "backUrl",
-              backUrl + "?" + params.toString()
-            );
+              const backUrl = pageFindSearch?.dataset?.backurl;
+              sessionStorage.setItem(
+                "backUrl",
+                backUrl + "?" + params.toString()
+              );
+            }, 600);
 
             return term;
           },
@@ -101,6 +105,7 @@ const backUrl = SITE.showBackButton ? `${Astro.url.pathname}` : "/";
 
       function resetSearchParam(e: Event) {
         if ((e.target as HTMLInputElement)?.value.trim() === "") {
+          clearTimeout(urlTimer);
           history.replaceState(history.state, "", window.location.pathname);
         }
       }

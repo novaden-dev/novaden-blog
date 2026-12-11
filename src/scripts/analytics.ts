@@ -16,6 +16,7 @@ type Umami = {
 };
 
 function track(event: string, data: Record<string, string | number>) {
+  if (navigator.webdriver) return;
   const umami = (window as unknown as { umami?: Umami }).umami;
   if (!umami) return;
   try {
@@ -102,16 +103,18 @@ function startReadDepth() {
     requestAnimationFrame(measure);
   };
 
+  // A short post can be fully visible without scrolling, while headless
+  // scrapers often load a #hash URL and leave within 0-2s. Wait 4s before
+  // measuring so instant bot hits do not fire 4 read-depth events.
+  const initialTimer = setTimeout(measure, 4000);
+
   window.addEventListener("scroll", onScroll, { passive: true });
   window.addEventListener("resize", onScroll, { passive: true });
   stopReadDepth = () => {
+    clearTimeout(initialTimer);
     window.removeEventListener("scroll", onScroll);
     window.removeEventListener("resize", onScroll);
   };
-
-  // A short post can be fully visible without scrolling. Wait for the
-  // deferred tracker to load before the first measurement.
-  setTimeout(measure, 1500);
 }
 
 document.addEventListener("astro:page-load", startReadDepth);
