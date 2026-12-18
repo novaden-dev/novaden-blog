@@ -158,3 +158,9 @@ Because code execution in `w3wp.exe` gave the attacker read access to the filesy
 - **No hard spending cap on a SendGrid main account**: SendGrid Usage Limit Alerts only send a warning email and do not stop sending or overage charges. Hard monthly credit caps exist only on SendGrid Subusers (available on Pro plans and higher).
 - **SendGrid IP Access Management blocks the web UI too**: turning on an IP allowlist restricts both API requests and dashboard logins. If admins log in from dynamic ISP connections, enabling it without a static VPN or bastion IP in the allowlist will lock them out of the dashboard.
 - **Per-service least-privilege keys and runtime secrets**: moving API keys out of `appsettings.json` into runtime secret injection and scoping each service's SendGrid key strictly to `Mail Send` reduces both how keys leak and what an attacker can do with one.
+
+## A free patch, days too late
+
+This was a small-to-medium company without a dedicated security team or anyone whose job was keeping servers patched. The fix for `CVE-2026-142748` was a free .NET Framework update released days before their server was exploited, and nobody applied it to an old Windows host in time.
+
+It feels like a critical bug at this level shows up every week now, and public proof-of-concept code and AI-assisted exploitation keep shrinking the time between a patch release and mass scanning. Companies like this one usually find out the way this one did: from a suspension email, after the attacker has already used what they took.
