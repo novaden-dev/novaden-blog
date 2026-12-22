@@ -1,0 +1,172 @@
+---
+import { getCollection } from "astro:content";
+import getSortedPosts from "@/utils/getSortedPosts";
+import postFilter from "@/utils/postFilter";
+import projectFilter from "@/utils/projectFilter";
+import { postHref } from "@/utils/handbook";
+
+// The jump palette, on every page: the shell and the handbooks both use it.
+
+const sorted = getSortedPosts(await getCollection("blog", postFilter));
+const projects = (await getCollection("projects", projectFilter)).sort(
+  (a, b) => a.data.order - b.data.order
+);
+
+// Everything the jump palette can reach, as one small payload.
+const index = [
+  ...sorted.map(post => ({
+    t: post.data.title,
+    h: postHref(post),
+    k: post.data.category,
+  })),
+  ...projects.map(project => ({
+    t: project.data.name,
+    h: `/projects/${project.id}`,
+    k: "apps",
+  })),
+];
+---
+
+<div class="jump" id="jump" hidden>
+  <div class="jump-panel" role="dialog" aria-modal="true" aria-label="Jump to">
+    <label class="jump-box">
+      <span class="filter-caret" aria-hidden="true">›</span>
+      <input
+        id="jump-input"
+        type="text"
+        autocomplete="off"
+        spellcheck="false"
+        placeholder="jump to…"
+        aria-label="Jump to a post"
+      />
+    </label>
+    <div class="jump-results" id="jump-results"></div>
+    <div class="jump-foot">
+      <span>↑↓ move</span><span>↵ open</span><span>esc close</span>
+    </div>
+  </div>
+</div>
+
+<script
+  is:inline
+  id="jump-index"
+  type="application/json"
+  set:html={JSON.stringify(index)}
+/>
+
+<script>
+  // The jump palette: ⌘K / ctrl-K anywhere, or "/" when not already typing.
+  let stop: AbortController | undefined;
+
+  function initJump() {
+    // The document outlives a page change. Without this, every visited page
+    // leaves a listener behind, and Enter opens the old pages' results too.
+    stop?.abort();
+    stop = new AbortController();
+    const { signal } = stop;
+
+    const overlay = document.getElementById("jump");
+    const input = document.getElementById("jump-input") as HTMLInputElement;
+    const list = document.getElementById("jump-results");
+    const raw = document.getElementById("jump-index")?.textContent;
+    if (!overlay || !input || !list || !raw) return;
+
+    const items: { t: string; h: string; k: string }[] = JSON.parse(raw);
+    let active = 0;
+
+    const render = (query: string) => {
+      const q = query.trim().toLowerCase();
+      const hits = (
+        q ? items.filter(item => item.t.toLowerCase().includes(q)) : items
+      ).slice(0, 12);
+      active = 0;
+      list.innerHTML = hits.length
+        ? hits
+            .map(
+              (item, i) =>
+                `<a href="${item.h}" data-kind="${item.k}" class="${i === 0 ? "is-active" : ""}"><span>${item.t.replace(/[<>&]/g, "")}</span><span class="jump-kind">${item.k}</span></a>`
+            )
+            .join("")
+        : `<p class="empty">nothing matches “${query.replace(/[<>&]/g, "")}”</p>`;
+    };
+
+    const links = () => Array.from(list.querySelectorAll("a"));
+
+    const move = (step: number) => {
+      const all = links();
+      if (all.length === 0) return;
+      all[active]?.classList.remove("is-active");
+      active = (active + step + all.length) % all.length;
+      all[active]?.classList.add("is-active");
+      all[active]?.scrollIntoView({ block: "nearest" });
+    };
+
+    const open = () => {
+      overlay.hidden = false;
+      input.value = "";
+      render("");
+      input.focus();
+    };
+    const close = () => {
+      overlay.hidden = true;
+    };
+
+    input.addEventListener("input", () => render(input.value));
+
+    overlay.addEventListener("click", event => {
+      if (event.target === overlay) close();
+    });
+
+    document
+      .querySelectorAll("[data-jump-open]")
+      .forEach(button => button.addEventListener("click", open));
+
+    document.addEventListener(
+      "keydown",
+      event => {
+        const typing = /^(INPUT|TEXTAREA)$/.test(
+          document.activeElement?.tagName ?? ""
+        );
+
+        if (
+          (event.metaKey || event.ctrlKey) &&
+          event.key.toLowerCase() === "k"
+        ) {
+          event.preventDefault();
+          if (overlay.hidden) {
+            open();
+          } else {
+            close();
+          }
+          return;
+        }
+
+        if (event.key === "/" && !typing && overlay.hidden) {
+          event.preventDefault();
+          open();
+          return;
+        }
+
+        if (overlay.hidden) return;
+
+        if (event.key === "Escape") close();
+        if (event.key === "ArrowDown") {
+          event.preventDefault();
+          move(1);
+        }
+        if (event.key === "ArrowUp") {
+          event.preventDefault();
+          move(-1);
+        }
+        if (event.key === "Enter") {
+          event.preventDefault();
+          links()[active]?.click();
+        }
+      },
+      { signal }
+    );
+  }
+
+  initJump();
+  document.addEventListener("astro:after-swap", initJump);
+</script>

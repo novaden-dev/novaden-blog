@@ -59,9 +59,8 @@ document.addEventListener(
 );
 
 // Read depth is measured against the text body, not the whole page, so the
-// footer and related-posts block do not count as reading. Posts render into
-// #article (PostDetails); collection notes into main.handbook-doc
-// (HandbookLayout), whose index pages are excluded by the path check.
+// footer and related-posts block do not count as reading. Posts and handbook
+// chapters both render their text into #article.
 const MILESTONES = [25, 50, 75, 100];
 let stopReadDepth: (() => void) | null = null;
 
@@ -70,10 +69,9 @@ function startReadDepth() {
   stopReadDepth = null;
 
   const path = location.pathname;
-  const article =
-    (path.startsWith("/posts/") && document.getElementById("article")) ||
-    (/^\/collections\/[^/]+\/[^/]+\/?$/.test(path) &&
-      document.querySelector<HTMLElement>("main.handbook-doc"));
+  const isNote =
+    path.startsWith("/posts/") || /^\/collections\/[^/]+\/[^/]+\/?$/.test(path);
+  const article = isNote && document.getElementById("article");
   if (!article) return;
 
   const post = location.pathname;

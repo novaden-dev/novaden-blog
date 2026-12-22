@@ -1,0 +1,753 @@
+---
+import type { MarkdownHeading } from "astro";
+import type { CollectionEntry } from "astro:content";
+import Datetime from "@/components/Datetime.astro";
+import EditPost from "@/components/EditPost.astro";
+import Shortcuts from "@/components/Shortcuts.astro";
+import NoteSteps from "@/components/NoteSteps.astro";
+import { getDen } from "@/utils/denData";
+import { getCollections, getMemberships } from "@/utils/collections";
+import { postHref } from "@/utils/handbook";
+import { getReadingTime } from "@/utils/readingTime";
+import { CATEGORIES } from "@/utils/categories";
+import { slugifyStr } from "@/utils/slugify";
+import "@/styles/den.css";
+
+// A note, wherever it is read: posts and handbook chapters both render this
+// inside their own frame. The text stands alone; the map waits underneath.
+
+type Props = {
+  post: CollectionEntry<"blog">;
+  headings: MarkdownHeading[];
+  /* Shown before the reading time. Defaults to the post's kind. */
+  label?: string;
+};
+const { post, headings, label } = Astro.props;
+const {
+  title,
+  description,
+  category,
+  tags,
+  pubDatetime,
+  modDatetime,
+  timezone,
+  hideEditPost,
+} = post.data;
+
+const { posts, data } = await getDen();
+const me = posts.findIndex(entry => entry.id === post.id);
+
+const out = data[me].o;
+const back = data.flatMap((entry, i) => (entry.o.includes(me) ? [i] : []));
+const lists = [
+  { label: "links to", ids: out },
+  { label: "linked from", ids: back.filter(i => !out.includes(i)) },
+].filter(list => list.ids.length > 0);
+
+// Position in a reading order, when there is exactly one to speak of.
+const memberships = getMemberships(post.id, await getCollections());
+const numbered = memberships.filter(entry => entry.step !== null);
+const home = numbered.length === 1 ? numbered[0] : undefined;
+// Everywhere else it is used, said without picking one as the reader's path.
+const alsoIn = memberships.filter(
+  entry => entry.collection.id !== home?.collection.id
+);
+const steps = (home?.collection.steps ?? []).map(item => {
+  const label = item.placement.label ?? item.post.data.title;
+  const match = label.match(/^.*?\s(v[\d.]+)\s*[—–-]\s*(.+)$/);
+  return {
+    href: postHref(item.post),
+    n: match?.[1] ?? String(item.step),
+    title: match?.[2] ?? label,
+    i: posts.findIndex(entry => entry.id === item.post.id),
+    about: item.post.data.description,
+    at: (item.step ?? 0) - (home?.step ?? 0),
+  };
+});
+// Read on its own, a post falls back to the archive, which runs newest first:
+// the older neighbour is the one further along.
+const archived = (i: number) =>
+  posts[i] && {
+    href: postHref(posts[i]),
+    n: "",
+    title: posts[i].data.title,
+    about: posts[i].data.description,
+    i,
+  };
+const prev = home ? steps.find(step => step.at === -1) : archived(me + 1);
+const next = home ? steps.find(step => step.at === 1) : archived(me - 1);
+// A handbook is entered anywhere, so only a series shows its order.
+const series =
+  home?.collection.entry.data.kind === "series" && steps.length > 1;
+
+const near = [...new Set([...out, ...back])];
+const map = {
+  me,
+  // With no links, show the reading order. Archive neighbours are not related.
+  near:
+    near.length || !home
+      ? near
+      : [prev?.i, next?.i].filter(i => i !== undefined),
+  nodes: data.map(({ t, h, g, x, y }) => ({ t, h, g, x, y })),
+  cards: Object.fromEntries(
+    out.map(i => [
+      i,
+      { t: data[i].t, d: data[i].d, g: data[i].g, m: data[i].m },
+    ])
+  ),
+};
+
+// A long reference keeps to its main sections, so the outline stays short.
+const outline = headings.filter(h => h.depth === 2 || h.depth === 3);
+const sections =
+  outline.length > 36 ? outline.filter(h => h.depth === 2) : outline;
+const kind = label ?? (CATEGORIES[category]?.label ?? category).toLowerCase();
+const tint = (i: number) => `--c: var(--i-${data[i].g.replace(/\s+/g, "-")})`;
+---
+
+<div
+  class="note"
+  data-note
+  data-pagefind-body
+  data-kind={category}
+  style={tint(me)}
+>
+  {
+    sections.length > 1 && (
+      <div class="note-rail">
+        <div class="note-toc" data-note-toc data-pagefind-ignore>
+          <div class="note-ticks" aria-hidden="true">
+            {sections.map(section => (
+              <i data-tick={section.slug} />
+            ))}
+          </div>
+          <details>
+            <summary class="note-label">contents</summary>
+            <ol>
+              {sections.map(section => (
+                <li
+                  data-section={section.slug}
+                  class:list={[{ "is-sub": section.depth === 3 }]}
+                >
+                  <a href={`#${section.slug}`}>{section.text}</a>
+                </li>
+              ))}
+            </ol>
+          </details>
+        </div>
+      </div>
+    )
+  }
+
+  <article class="note-page" id="top">
+    <p class="note-meta">
+      <span class="k">{kind}</span>
+      <span>{getReadingTime(post)} min</span>
+      <Datetime {pubDatetime} {modDatetime} {timezone} />
+      <button
+        type="button"
+        class="note-find-open"
+        data-pagefind-ignore
+        data-find-open
+      >
+        find <kbd>f</kbd>
+      </button>
+      <button
+        type="button"
+        data-pagefind-ignore
+        data-keys-open
+        aria-label="Shortcuts">?</button
+      >
+    </p>
+    <h1
+      class="read-h1"
+      transition:name={slugifyStr(title.replaceAll(".", "-"))}
+    >
+      {title}
+    </h1>
+    {description && <p class="read-dek">{description}</p>}
+    <a class="note-resume" href="#" data-pagefind-ignore data-resume hidden></a>
+
+    {series && <NoteSteps {steps} name={data[me].g} />}
+
+    <div id="article" class="app-prose read-body">
+      <slot />
+    </div>
+
+    <footer class="note-end" data-pagefind-ignore>
+      <ul class="tagrow">
+        {
+          tags.map(tag => (
+            <li>
+              <a href={`/tags/${slugifyStr(tag)}/`}>{tag}</a>
+            </li>
+          ))
+        }
+      </ul>
+      <p class="note-done" data-done hidden>
+        read. its square is solid on the map now.
+      </p>
+      {series && <NoteSteps {steps} name={data[me].g} />}
+      {
+        next && (
+          <a class="note-next" href={next.href} data-next>
+            <small>
+              next{series && ` · ${next.n}`} <kbd>n</kbd>
+            </small>
+            <b>{next.title}</b>
+            {next.about && <span>{next.about}</span>}
+          </a>
+        )
+      }
+      {
+        prev && (
+          <a class="note-prev" href={prev.href} data-prev>
+            previous: {prev.title} <kbd>p</kbd>
+          </a>
+        )
+      }
+      {
+        alsoIn.length > 0 && (
+          <p class="note-also">
+            {home ? "also in" : "part of"}
+            {alsoIn.map(entry => (
+              <a
+                href={`/collections/${entry.collection.id}/`}
+                title={entry.placement.note}
+              >
+                {entry.collection.entry.data.title.toLowerCase()}
+              </a>
+            ))}
+          </p>
+        )
+      }
+      <EditPost {hideEditPost} {post} class="note-edit" />
+    </footer>
+  </article>
+
+  <aside
+    class="note-dock"
+    aria-label="Where this note sits"
+    data-pagefind-ignore
+  >
+    <header class="note-dock-head">
+      <h2>where this sits</h2>
+      <a href="/#map">whole map <kbd>m</kbd></a>
+    </header>
+    <div class="note-map" data-note-map>
+      <canvas aria-hidden="true"></canvas>
+    </div>
+    {
+      lists.length > 0 && (
+        <div class="note-links">
+          {lists.map(list => (
+            <nav aria-label={list.label}>
+              <p class="note-label">
+                {list.label} <span>{list.ids.length}</span>
+              </p>
+              {list.ids.map(i => (
+                <a href={data[i].h} data-node={i} style={tint(i)}>
+                  {data[i].t}
+                </a>
+              ))}
+            </nav>
+          ))}
+        </div>
+      )
+    }
+  </aside>
+
+  <div class="note-find" role="search" data-pagefind-ignore data-find hidden>
+    <span class="filter-caret" aria-hidden="true">›</span>
+    <input
+      type="text"
+      autocomplete="off"
+      spellcheck="false"
+      placeholder="find in this note"
+      aria-label="Find in this note"
+    />
+    <span aria-live="polite" data-find-count></span>
+    <button type="button" aria-label="Previous match" data-find-prev>
+      ↑
+    </button>
+    <button type="button" aria-label="Next match" data-find-next>↓</button>
+    <button type="button" aria-label="Close" data-find-close>esc</button>
+  </div>
+</div>
+<Shortcuts page="note" total={posts.length} />
+<script
+  is:inline
+  id="note-data"
+  type="application/json"
+  set:html={JSON.stringify(map).replace(/</g, "\\u003c")}
+/>
+
+<script src="../scripts/note.ts"></script>
+
+<style is:global>
+  .note {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    font-family: var(--font-app);
+  }
+  .note-label {
+    display: flex;
+    justify-content: space-between;
+    margin-bottom: 0.5rem;
+    font-size: 0.66rem;
+    font-weight: 700;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--soft);
+  }
+  .note-page {
+    min-width: 0;
+    padding: clamp(1.25rem, 3vw, 2.75rem) clamp(0.85rem, 2.5vw, 1.75rem) 4rem;
+  }
+  .note-meta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.3rem 1rem;
+    font-size: 0.74rem;
+    color: var(--soft);
+  }
+  .note-meta .k {
+    color: var(--kind);
+  }
+  .note .read-h1 {
+    overflow-wrap: anywhere;
+  }
+
+  /* --- the series, as squares --- */
+  .note-steps {
+    margin-top: 1.4rem;
+    font-size: 0.74rem;
+    color: var(--soft);
+  }
+  .note-steps-row {
+    display: flex;
+    flex-wrap: wrap;
+    margin: 0 -3px;
+  }
+  .note-steps-row a {
+    padding: 4px 3px;
+  }
+  .note-steps-row a::before {
+    content: "";
+    display: block;
+    width: 13px;
+    height: 13px;
+    border-radius: 2px;
+    border: 1.5px solid color-mix(in oklab, var(--c) 60%, var(--background));
+    transition: scale 0.18s;
+  }
+  .note-steps-row a.is-past::before {
+    background: var(--c);
+    border-color: var(--c);
+  }
+  .note-steps-row a[aria-current]::before {
+    background: var(--accent);
+    border-color: var(--accent);
+  }
+  .note-steps-row a:is(:hover, :focus-visible)::before {
+    scale: 1.35;
+  }
+  .note-steps p {
+    margin-top: 0.3rem;
+    min-height: 1.5em;
+  }
+
+  /* --- contents: a tick per section, names only when asked for --- */
+  .note-toc {
+    margin: 1rem clamp(0.85rem, 2.5vw, 1.75rem) 0;
+    font-size: 0.74rem;
+  }
+  .note-ticks {
+    display: none;
+  }
+  .note-toc summary {
+    cursor: pointer;
+  }
+  @media (max-width: 1279px) {
+    .note-toc summary::after {
+      content: "+";
+    }
+    .note-toc details[open] summary::after {
+      content: "-";
+    }
+  }
+  .note-toc ol {
+    list-style: none;
+    padding: 0;
+    margin: 0;
+  }
+  .note-toc a {
+    display: block;
+    padding: 0.28rem 0;
+    line-height: 1.4;
+    color: var(--soft);
+    overflow-wrap: anywhere;
+  }
+  .note-toc li.is-sub {
+    padding-inline-start: 0.9rem;
+  }
+  .note-toc a:hover {
+    color: var(--foreground);
+  }
+  .note-toc li.is-current a {
+    color: var(--accent);
+  }
+
+  /* --- after the text: where it sits --- */
+  /* The note is over: this is the shell again, so it takes the shell's ground
+     and the full width of the pane, which nothing in the text ever does. */
+  .note-dock {
+    border-top: 1px solid var(--chrome-rule);
+    background: var(--chrome);
+  }
+  .note-dock-head,
+  .note-links {
+    width: 100%;
+    max-width: 48rem;
+    margin-inline: auto;
+    padding-inline: clamp(0.85rem, 2.5vw, 1.75rem);
+  }
+  .note-dock-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    padding-top: 1.75rem;
+    font-size: 0.74rem;
+    color: var(--soft);
+  }
+  .note-dock-head h2 {
+    font-family: var(--font-display);
+    font-size: 1.1rem;
+    font-weight: 900;
+    letter-spacing: -0.02em;
+    color: var(--foreground);
+  }
+  .note-dock-head a:hover {
+    color: var(--accent);
+  }
+  .note kbd {
+    font: inherit;
+    opacity: 0.6;
+  }
+  .note-map {
+    position: relative;
+    height: 24rem;
+    overflow: hidden;
+  }
+  .note-map canvas {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+  }
+  .note-links {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
+    gap: 1.25rem 2rem;
+    padding-block: 0.5rem 3rem;
+    font-size: 0.76rem;
+  }
+  .note-links nav {
+    min-width: 0;
+  }
+  .note-links nav a {
+    display: block;
+    padding: 0.22rem 0;
+    color: var(--soft);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .note-links nav a:is(:hover, :focus-visible) {
+    color: var(--accent);
+  }
+
+  /* Copy waits until the pointer is on the block it copies. */
+  @media (hover: hover) {
+    .note .copy-code {
+      opacity: 0;
+      transition: opacity 0.15s;
+    }
+    .note .code-wrap:hover .copy-code,
+    .note .copy-code:focus-visible {
+      opacity: 1;
+    }
+  }
+
+  /* --- the end of the text, and the way onward --- */
+  .note-end {
+    display: grid;
+    gap: 1.5rem;
+    margin-top: 3rem;
+  }
+  .note-end .note-steps {
+    margin-top: 0.5rem;
+  }
+  .note-next {
+    display: grid;
+    gap: 0.3rem;
+    padding: 1.1rem 1.25rem 1.25rem;
+    border-inline-start: 3px solid var(--accent);
+    background: var(--sheet);
+  }
+  .note-next small,
+  .note-prev {
+    font-size: 0.74rem;
+    color: var(--soft);
+  }
+  .note-next b {
+    font-family: var(--font-display);
+    font-size: 1.35rem;
+    font-weight: 900;
+    line-height: 1.15;
+    letter-spacing: -0.02em;
+    overflow-wrap: anywhere;
+  }
+  .note-next span {
+    font-family: var(--font-read);
+    font-size: 0.95rem;
+    line-height: 1.5;
+    color: var(--soft);
+  }
+  .note-also,
+  .note-edit {
+    font-size: 0.74rem;
+    color: var(--soft);
+  }
+  .note-also a {
+    margin-inline-start: 1ch;
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+  .note-also a:hover,
+  .note-next:hover b,
+  .note-prev:hover {
+    color: var(--accent);
+  }
+
+  .note-resume {
+    display: inline-block;
+    margin-top: 0.9rem;
+    font-size: 0.78rem;
+    color: var(--accent);
+  }
+  .note-resume[hidden] {
+    display: none;
+  }
+  .note-resume:hover {
+    text-decoration: underline;
+    text-underline-offset: 4px;
+  }
+  .note-done {
+    font-size: 0.74rem;
+    color: var(--soft);
+  }
+  .note-done::before {
+    content: "";
+    display: inline-block;
+    width: 8px;
+    height: 8px;
+    margin-inline-end: 0.8ch;
+    border-radius: 1px;
+    background: var(--c);
+  }
+  .note-card {
+    position: fixed;
+    z-index: 45;
+    width: min(23rem, calc(100vw - 1.5rem));
+    padding: 0.8rem 0.95rem 0.9rem;
+    border: 1px solid var(--rule);
+    border-top: 2px solid var(--c);
+    border-radius: 3px;
+    background: var(--chrome);
+    box-shadow: 0 0.6rem 1.6rem rgb(0 0 0 / 0.28);
+    pointer-events: none;
+    animation: note-card 0.14s ease-out;
+  }
+  .note-card[hidden] {
+    display: none;
+  }
+  .note-card small {
+    font-size: 0.7rem;
+    color: var(--soft);
+  }
+  .note-card b {
+    display: block;
+    margin: 0.15rem 0 0.2rem;
+    font-family: var(--font-display);
+    font-size: 1.02rem;
+    font-weight: 700;
+    line-height: 1.25;
+  }
+  .note-card p {
+    font-family: var(--font-read);
+    font-size: 0.88rem;
+    line-height: 1.45;
+    color: var(--soft);
+  }
+  @keyframes note-card {
+    from {
+      opacity: 0;
+      translate: 0 4px;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .note-card {
+      animation: none;
+    }
+  }
+
+  /* --- find in this note --- */
+  .note-find-open {
+    margin-inline-start: auto;
+  }
+  .note-find-open:hover,
+  .note-meta [data-keys-open]:hover {
+    color: var(--accent);
+  }
+  .note-find {
+    position: fixed;
+    z-index: 40;
+    top: calc(var(--bar-h) + 0.75rem);
+    right: 1.25rem;
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+    width: min(23rem, calc(100vw - 2.5rem));
+    padding: 0.5rem 0.75rem;
+    border: 1px solid var(--rule);
+    border-radius: 3px;
+    background: var(--chrome);
+    box-shadow: 0 0.6rem 1.6rem rgb(0 0 0 / 0.25);
+    font-size: 0.78rem;
+    color: var(--soft);
+  }
+  .note-find[hidden] {
+    display: none;
+  }
+  .note-find input {
+    flex: 1;
+    min-width: 0;
+    border: 0;
+    background: none;
+    outline: none;
+    color: var(--foreground);
+  }
+  .note-find button {
+    padding: 0.1rem 0.25rem;
+  }
+  .note-find button:hover {
+    color: var(--accent);
+  }
+  ::highlight(note-find) {
+    background-color: color-mix(in oklab, var(--accent) 28%, transparent);
+  }
+  ::highlight(note-now) {
+    background-color: var(--accent);
+    color: var(--on-accent);
+  }
+  .note-toc li.has-hit a {
+    color: var(--foreground);
+  }
+  .note-toc li.has-hit a::after {
+    content: "";
+    display: inline-block;
+    width: 6px;
+    height: 6px;
+    margin-inline-start: 0.8ch;
+    border-radius: 1px;
+    background: var(--accent);
+  }
+  /* The shell keeps its places in a second strip here; a handbook does not. */
+  @media (max-width: 1023px) {
+    .shell .note-find {
+      top: calc(var(--bar-h) * 2 + 1rem);
+    }
+  }
+
+  @media (min-width: 1280px) {
+    .note {
+      grid-template-columns: minmax(3.5rem, 1fr) minmax(0, 48rem) minmax(
+          3.5rem,
+          1fr
+        );
+    }
+    .note-page {
+      grid-column: 2;
+      grid-row: 1;
+    }
+    .note-dock {
+      grid-column: 1 / -1;
+      grid-row: 2;
+    }
+    /* As tall as the text, so the ticks stop where it does. */
+    .note-rail {
+      grid-column: 1;
+      grid-row: 1;
+      justify-self: start;
+    }
+    .note-toc {
+      position: sticky;
+      top: var(--bar-h);
+      z-index: 10;
+      margin: 0;
+      padding: 3rem 1.5rem 1.5rem 1.75rem;
+    }
+    .note-ticks {
+      display: grid;
+      gap: 7px;
+    }
+    .note-ticks i {
+      width: 6px;
+      height: 6px;
+      border-radius: 1px;
+      background: var(--rule);
+      transition: background 0.2s;
+    }
+    .note-ticks i.has-hit {
+      background: color-mix(in oklab, var(--accent) 55%, var(--background));
+    }
+    .note-ticks i.is-current {
+      background: var(--accent);
+    }
+    .note-toc details {
+      position: absolute;
+      top: 2rem;
+      left: 0.75rem;
+      width: 19rem;
+      max-height: calc(100dvh - var(--bar-h) - var(--status-h) - 4rem);
+      overflow-y: auto;
+      scrollbar-width: thin;
+      padding: 0.9rem 1rem;
+      border: 1px solid var(--rule);
+      border-radius: 3px;
+      background: var(--chrome);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.15s;
+    }
+    .note-toc:is(:hover, :focus-within) details {
+      opacity: 1;
+      pointer-events: auto;
+    }
+    .note-toc summary {
+      pointer-events: none;
+      list-style: none;
+    }
+
+    /* Once the reading starts, the places list steps back. */
+    :is(.side, .handbook-nav) > * {
+      transition: opacity 0.4s;
+    }
+    body:has(.note.is-reading)
+      :is(.side, .handbook-nav):not(:hover, :focus-within)
+      > * {
+      opacity: 0.3;
+    }
+  }
+</style>

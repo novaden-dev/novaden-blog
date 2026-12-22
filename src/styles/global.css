@@ -30,7 +30,7 @@ html[data-theme="light"] {
   --background: #ece8dd; /* the pane — paper */
   --foreground: #14140f;
   --soft: #5f5e55;
-  --faint: #8a897f;
+  --faint: #64635a;
   --rule: #d7d2c4;
   --sheet: #e3dfd2;
   --card: #f5f2ea;
@@ -60,7 +60,7 @@ html[data-theme="dark"] {
   --background: #11110f; /* the pane */
   --foreground: #f1efe8;
   --soft: #98978f;
-  --faint: #555650;
+  --faint: #84837b;
   --rule: #292a26;
   --sheet: #171714;
   --card: #141412;

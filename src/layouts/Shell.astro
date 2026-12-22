@@ -5,9 +5,9 @@ import postFilter from "@/utils/postFilter";
 import projectFilter from "@/utils/projectFilter";
 import getPostsByCategory from "@/utils/getPostsByCategory";
 import { getCollections } from "@/utils/collections";
-import { postHref } from "@/utils/handbook";
 import { slugifyStr } from "@/utils/slugify";
 import { CATEGORIES, CATEGORY_ORDER } from "@/utils/categories";
+import Jump from "@/components/Jump.astro";
 import { SITE } from "@/config";
 
 // The shell is the same on every page, so it works out the places itself
@@ -67,20 +67,6 @@ const updated = newest
       timeZone: SITE.timezone,
     })
   : "";
-
-// Everything the jump palette can reach, as one small payload.
-const index = [
-  ...sorted.map(post => ({
-    t: post.data.title,
-    h: postHref(post),
-    k: post.data.category,
-  })),
-  ...projects.map(project => ({
-    t: project.data.name,
-    h: `/projects/${project.id}`,
-    k: "apps",
-  })),
-];
 ---
 
 <div class="bar">
@@ -333,138 +319,11 @@ const index = [
 <footer class="statusbar">
   <span><b>{sorted.length}</b> posts</span>
   <span>updated <b>{updated}</b></span>
-  <span class="max-sm:hidden">no trackers</span>
+  <span class="max-sm:hidden">no third-party trackers</span>
   <span class="statusbar-right">
     <a href="/rss.xml">rss</a>
     <a href="/about">about</a>
   </span>
 </footer>
 
-<div class="jump" id="jump" hidden>
-  <div class="jump-panel" role="dialog" aria-modal="true" aria-label="Jump to">
-    <label class="jump-box">
-      <span class="filter-caret" aria-hidden="true">›</span>
-      <input
-        id="jump-input"
-        type="text"
-        autocomplete="off"
-        spellcheck="false"
-        placeholder="jump to…"
-        aria-label="Jump to a post"
-      />
-    </label>
-    <div class="jump-results" id="jump-results"></div>
-    <div class="jump-foot">
-      <span>↑↓ move</span><span>↵ open</span><span>esc close</span>
-    </div>
-  </div>
-</div>
-
-<script
-  is:inline
-  id="jump-index"
-  type="application/json"
-  set:html={JSON.stringify(index)}
-/>
-
-<script>
-  // The jump palette: ⌘K / ctrl-K anywhere, or "/" when not already typing.
-  function initJump() {
-    const overlay = document.getElementById("jump");
-    const input = document.getElementById("jump-input") as HTMLInputElement;
-    const list = document.getElementById("jump-results");
-    const raw = document.getElementById("jump-index")?.textContent;
-    if (!overlay || !input || !list || !raw) return;
-
-    const items: { t: string; h: string; k: string }[] = JSON.parse(raw);
-    let active = 0;
-
-    const render = (query: string) => {
-      const q = query.trim().toLowerCase();
-      const hits = (
-        q ? items.filter(item => item.t.toLowerCase().includes(q)) : items
-      ).slice(0, 12);
-      active = 0;
-      list.innerHTML = hits.length
-        ? hits
-            .map(
-              (item, i) =>
-                `<a href="${item.h}" data-kind="${item.k}" class="${i === 0 ? "is-active" : ""}"><span>${item.t.replace(/[<>&]/g, "")}</span><span class="jump-kind">${item.k}</span></a>`
-            )
-            .join("")
-        : `<p class="empty">nothing matches “${query.replace(/[<>&]/g, "")}”</p>`;
-    };
-
-    const links = () => Array.from(list.querySelectorAll("a"));
-
-    const move = (step: number) => {
-      const all = links();
-      if (all.length === 0) return;
-      all[active]?.classList.remove("is-active");
-      active = (active + step + all.length) % all.length;
-      all[active]?.classList.add("is-active");
-      all[active]?.scrollIntoView({ block: "nearest" });
-    };
-
-    const open = () => {
-      overlay.hidden = false;
-      input.value = "";
-      render("");
-      input.focus();
-    };
-    const close = () => {
-      overlay.hidden = true;
-    };
-
-    input.addEventListener("input", () => render(input.value));
-
-    overlay.addEventListener("click", event => {
-      if (event.target === overlay) close();
-    });
-
-    document
-      .querySelectorAll("[data-jump-open]")
-      .forEach(button => button.addEventListener("click", open));
-
-    document.addEventListener("keydown", event => {
-      const typing = /^(INPUT|TEXTAREA)$/.test(
-        document.activeElement?.tagName ?? ""
-      );
-
-      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") {
-        event.preventDefault();
-        if (overlay.hidden) {
-          open();
-        } else {
-          close();
-        }
-        return;
-      }
-
-      if (event.key === "/" && !typing && overlay.hidden) {
-        event.preventDefault();
-        open();
-        return;
-      }
-
-      if (overlay.hidden) return;
-
-      if (event.key === "Escape") close();
-      if (event.key === "ArrowDown") {
-        event.preventDefault();
-        move(1);
-      }
-      if (event.key === "ArrowUp") {
-        event.preventDefault();
-        move(-1);
-      }
-      if (event.key === "Enter") {
-        event.preventDefault();
-        links()[active]?.click();
-      }
-    });
-  }
-
-  initJump();
-  document.addEventListener("astro:after-swap", initJump);
-</script>
+<Jump />

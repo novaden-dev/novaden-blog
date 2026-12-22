@@ -1,0 +1,22 @@
+/* Island colours, shared by the home page map and the map beside a note. */
+.den,
+.note {
+  --i-oscp: #5fb3d4;
+  --i-ai-security: #ab93e6;
+  --i-mobile: #5fd4b0;
+  --i-homelab: #e0a33c;
+  --i-music: #f093c4;
+  --i-field-notes: #8f9bb3;
+  --i-journal: #e8874a;
+  --i-cert-reviews: #e8737f;
+}
+html[data-theme="light"] :is(.den, .note) {
+  --i-oscp: #2a7fa0;
+  --i-ai-security: #6b52bd;
+  --i-mobile: #1c8a74;
+  --i-homelab: #a86d10;
+  --i-music: #b54484;
+  --i-field-notes: #64708a;
+  --i-journal: #b8561b;
+  --i-cert-reviews: #bf4b5a;
+}

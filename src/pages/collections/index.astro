@@ -43,18 +43,22 @@ const KIND_NOTE: Record<string, string> = {
               <span class="file-dot" aria-hidden="true" />
               {collection.entry.data.title.toLowerCase()}
               <span class="group-note">
-                {KIND_NOTE[collection.entry.data.kind]}
-                {collection.entry.data.status === "ongoing" && ", ongoing"}
+                {[
+                  KIND_NOTE[collection.entry.data.kind],
+                  collection.entry.data.status === "ongoing" && "ongoing",
+                ]
+                  .filter(Boolean)
+                  .join(", ")}
               </span>
             </span>
-            {/* The total covers the parts counted beside it, never the
-                material listed alongside the sequence. */}
+            {/* Everything the collection holds, the same count the sidebar
+                shows, and the time to read exactly those. */}
             <span class="dir-read">
               {formatDuration(
-                totalReadingTime(collection.steps.map(item => item.post))
+                totalReadingTime(collection.items.map(item => item.post))
               )}
             </span>
-            <span class="dir-count">{collection.steps.length}</span>
+            <span class="dir-count">{collection.items.length}</span>
           </a>
         ))}
       </>

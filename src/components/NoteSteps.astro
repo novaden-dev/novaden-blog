@@ -1,0 +1,27 @@
+---
+// A series drawn as squares: read, current, still to come.
+
+type Step = { href: string; n: string; title: string; at: number };
+type Props = { steps: Step[]; name: string };
+
+const { steps, name } = Astro.props;
+const here = steps.findIndex(step => step.at === 0) + 1;
+const rest = `${name} · ${here} of ${steps.length}`;
+---
+
+<nav class="note-steps" aria-label={`${name}, in order`} data-steps>
+  <div class="note-steps-row">
+    {
+      steps.map(step => (
+        <a
+          href={step.href}
+          data-step={`${step.n} · ${step.title}`}
+          aria-label={step.title}
+          aria-current={step.at === 0 ? "page" : undefined}
+          class:list={[{ "is-past": step.at < 0 }]}
+        />
+      ))
+    }
+  </div>
+  <p data-step-name data-rest={rest}>{rest}</p>
+</nav>

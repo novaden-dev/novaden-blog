@@ -3,6 +3,7 @@ import type { MarkdownHeading } from "astro";
 import Layout from "@/layouts/Layout.astro";
 import TableOfContents from "@/components/TableOfContents.astro";
 import ImageZoom from "@/components/ImageZoom.astro";
+import Jump from "@/components/Jump.astro";
 import HandbookTree from "@/components/HandbookTree.astro";
 import type { HandbookConfig, TreeNode } from "@/utils/handbook";
 import { SITE } from "@/config";
@@ -23,6 +24,8 @@ type Props = {
   crumbs?: Crumb[];
   tree: TreeNode[];
   headings?: MarkdownHeading[];
+  /* The page is a note, which brings its own margins and outline. */
+  note?: boolean;
 };
 
 const {
@@ -32,6 +35,7 @@ const {
   crumbs = [],
   tree,
   headings = [],
+  note = false,
 } = Astro.props;
 
 const tocHeadings = headings.filter(h => h.depth === 2 || h.depth === 3);
@@ -95,6 +99,9 @@ const navHeading = handbook.navHeading ?? handbook.title;
       }
 
       <div class="handbook-bar-right">
+        <button class="bar-btn" type="button" data-jump-open>
+          jump <kbd>/</kbd>
+        </button>
         <a class="handbook-iconlink" href="/search" aria-label="Search">
           <svg
             viewBox="0 0 24 24"
@@ -213,7 +220,10 @@ const navHeading = handbook.navHeading ?? handbook.title;
         <HandbookTree nodes={tree} />
       </aside>
 
-      <main class="handbook-doc" id="main-content">
+      <main
+        class:list={["handbook-doc", { "is-note": note }]}
+        id="main-content"
+      >
         <slot />
       </main>
 
@@ -229,6 +239,7 @@ const navHeading = handbook.navHeading ?? handbook.title;
     <div class="handbook-backdrop" data-handbook-backdrop hidden></div>
   </div>
 
+  <Jump />
   <ImageZoom />
 </Layout>
 
@@ -300,6 +311,12 @@ const navHeading = handbook.navHeading ?? handbook.title;
     display: flex;
     align-items: center;
     gap: 10px;
+  }
+  /* A phone has no room for it beside the menu, and no "/" key to press. */
+  @media (max-width: 639px) {
+    .handbook-bar .bar-btn {
+      display: none;
+    }
   }
   .handbook-iconlink {
     color: var(--chrome-dim);
@@ -430,6 +447,10 @@ const navHeading = handbook.navHeading ?? handbook.title;
     padding: 26px 44px 96px;
     box-sizing: border-box;
   }
+  .handbook-doc.is-note {
+    max-width: none;
+    padding: 0;
+  }
   .handbook-doc :is(h1, h2, h3, h4) {
     scroll-margin-top: 60px;
   }
@@ -504,7 +525,7 @@ const navHeading = handbook.navHeading ?? handbook.title;
       z-index: 45;
       background: rgba(0, 0, 0, 0.5);
     }
-    .handbook-doc {
+    .handbook-doc:not(.is-note) {
       padding: 20px 18px 80px;
     }
   }
@@ -655,8 +676,9 @@ const navHeading = handbook.navHeading ?? handbook.title;
 
   function attachCopyButtons() {
     const copyButtonLabel = "Copy";
-    const codeBlocks =
-      document.querySelectorAll<HTMLElement>(".handbook-doc pre");
+    const codeBlocks = document.querySelectorAll<HTMLElement>(
+      ".handbook-doc:not(.is-note) pre"
+    );
 
     for (const codeBlock of codeBlocks) {
       if (codeBlock.dataset.copyAttached) continue;

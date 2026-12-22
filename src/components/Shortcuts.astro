@@ -1,0 +1,192 @@
+---
+// Every key the page answers to, and what this browser remembers.
+
+type Props = { page: "map" | "note"; total: number };
+const { page, total } = Astro.props;
+
+const groups = [
+  page === "map"
+    ? {
+        name: "map",
+        keys: [
+          ["l m t", "list, map, time"],
+          ["arrows", "walk between squares"],
+          ["enter", "open the lit square"],
+          ["esc", "back to the list"],
+        ],
+      }
+    : {
+        name: "this note",
+        keys: [
+          ["f", "find in the note"],
+          ["n p", "next, previous"],
+          ["m", "the whole map"],
+        ],
+      },
+  {
+    name: "anywhere",
+    keys: [
+      ["/", "jump to a note"],
+      ["r", "a random note"],
+      ["?", "this list"],
+    ],
+  },
+];
+---
+
+<dialog
+  class="keys"
+  data-keys
+  data-total={total}
+  aria-label="Shortcuts"
+  tabindex="-1"
+>
+  {
+    groups.map(group => (
+      <section>
+        <h2>{group.name}</h2>
+        <dl>
+          {group.keys.map(([key, what]) => (
+            <div>
+              <dt>
+                {key.split(" ").map(one => (
+                  <kbd>{one}</kbd>
+                ))}
+              </dt>
+              <dd>{what}</dd>
+            </div>
+          ))}
+        </dl>
+      </section>
+    ))
+  }
+  <p class="keys-memory">
+    <span data-keys-read></span>
+    <button type="button" data-keys-forget>forget</button>
+  </p>
+</dialog>
+
+<script>
+  import { forgetAll, readSlugs } from "../scripts/den-memory";
+
+  let stop: AbortController | undefined;
+
+  function initKeys() {
+    stop?.abort();
+    const dialog = document.querySelector<HTMLDialogElement>("[data-keys]");
+    if (!dialog) return;
+    stop = new AbortController();
+    const { signal } = stop;
+    const memory = dialog.querySelector<HTMLElement>("[data-keys-read]")!;
+    const forget = dialog.querySelector<HTMLElement>("[data-keys-forget]")!;
+
+    const tell = () => {
+      const count = readSlugs().size;
+      memory.textContent = count
+        ? `${count} of ${dialog.dataset.total} read. Kept only in this browser.`
+        : "Finish a note and its square turns solid. Kept only in this browser.";
+      forget.hidden = count === 0;
+    };
+    const open = () => {
+      tell();
+      dialog.showModal();
+      // Otherwise the first button, "forget", would start with the focus.
+      dialog.focus();
+    };
+
+    forget.addEventListener("click", () => {
+      forgetAll();
+      tell();
+      // The button hides itself, and focus must not fall out of the dialog.
+      dialog.focus();
+    });
+    dialog.addEventListener("click", event => {
+      if (event.target === dialog) dialog.close();
+    });
+    // Keys pressed in here must not also drive the page behind it.
+    dialog.addEventListener("keydown", event => {
+      event.stopPropagation();
+      if (event.key === "?") dialog.close();
+    });
+    for (const button of document.querySelectorAll("[data-keys-open]"))
+      button.addEventListener("click", open, { signal });
+    document.addEventListener(
+      "keydown",
+      event => {
+        if (event.key !== "?" || event.metaKey || event.ctrlKey) return;
+        if (/^(INPUT|TEXTAREA)$/.test((event.target as HTMLElement).tagName))
+          return;
+        if (document.getElementById("jump")?.hidden === false) return;
+        open();
+      },
+      { signal }
+    );
+  }
+
+  document.addEventListener("astro:page-load", initKeys);
+</script>
+
+<style is:global>
+  .keys {
+    width: min(24rem, calc(100vw - 2rem));
+    margin: auto;
+    padding: 1.4rem 1.5rem 1.2rem;
+    border: 1px solid var(--rule);
+    border-radius: 4px;
+    background: var(--background);
+    color: var(--foreground);
+    outline: none;
+    font-family: var(--font-app);
+    font-size: 0.8rem;
+  }
+  .keys::backdrop {
+    background: color-mix(in oklab, var(--chrome) 72%, transparent);
+  }
+  .keys section + section {
+    margin-top: 1.2rem;
+  }
+  .keys h2 {
+    margin-bottom: 0.4rem;
+    font-family: var(--font-display);
+    font-weight: 900;
+    font-size: 1rem;
+  }
+  .keys dl > div {
+    display: flex;
+    gap: 1rem;
+    padding: 0.25rem 0;
+  }
+  .keys dt {
+    display: flex;
+    gap: 0.3rem;
+    width: 5.5rem;
+    flex: none;
+  }
+  .keys kbd {
+    padding: 0.05rem 0.4rem;
+    border: 1px solid var(--rule);
+    border-radius: 2px;
+    background: var(--sheet);
+    font: inherit;
+  }
+  .keys dd {
+    color: var(--soft);
+  }
+  .keys-memory {
+    display: flex;
+    justify-content: space-between;
+    gap: 1rem;
+    margin-top: 1.2rem;
+    padding-top: 0.9rem;
+    border-top: 1px solid var(--rule);
+    font-size: 0.72rem;
+    color: var(--soft);
+  }
+  .keys-memory button:hover {
+    color: var(--accent);
+  }
+  .keys-memory button {
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+</style>

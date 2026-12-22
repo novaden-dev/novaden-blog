@@ -1,6 +1,7 @@
 ---
 import type { GetStaticPaths } from "astro";
 import { render, type CollectionEntry } from "astro:content";
+import Reading from "@/components/Note.astro";
 import HandbookLayout from "@/layouts/HandbookLayout.astro";
 import { getHandbook, handbookConfigs } from "@/utils/handbook";
 
@@ -29,7 +30,10 @@ const { post, section } = Astro.props as {
 
 const handbook = await getHandbook(collection!);
 const { Content, headings } = await render(post);
-const parts = section.split("/").map(s => s.trim()).filter(Boolean);
+const parts = section
+  .split("/")
+  .map(s => s.trim())
+  .filter(Boolean);
 const crumbs = parts.map(label => ({ label }));
 ---
 
@@ -39,11 +43,13 @@ const crumbs = parts.map(label => ({ label }));
   description={post.data.description}
   tree={handbook!.tree}
   {crumbs}
-  {headings}
+  note
 >
-  {parts.length > 0 && <p class="handbook-crumb">{parts.join(" / ")}</p>}
-  <h1 class="handbook-title">{post.data.title}</h1>
-  <div class="app-prose">
+  <Reading
+    {post}
+    {headings}
+    label={parts.join(" / ").toLowerCase() || undefined}
+  >
     <Content />
-  </div>
+  </Reading>
 </HandbookLayout>
