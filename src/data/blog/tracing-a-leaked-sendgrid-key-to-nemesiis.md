@@ -4,7 +4,7 @@ pubDatetime: 2026-12-18T00:00:00Z
 title: "Tracing a Leaked SendGrid Key Back to NemesIIS (CVE-2026-142748)"
 slug: tracing-a-leaked-sendgrid-key-to-nemesiis
 featured: false
-draft: false
+draft: true
 tags: ["windows", "web", "credentials"]
 category: journal
 format: writeup
